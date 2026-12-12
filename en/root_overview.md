@@ -19,3 +19,4 @@ This section covers mainstream open-source operating systems such as Ubuntu, ope
 | K3       | Ubuntu           | Supported      |
 | K3       | openKylin        | Supported      |
 | K3       | openEuler        | Supported      |
+| K3       | Android          | Supported      |
