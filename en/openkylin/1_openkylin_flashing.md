@@ -1,6 +1,6 @@
 sidebar_position: 1
 
-# 1. openKylin Flashing and Boot Guide
+# openKylin Flashing and Boot Guide
 
 ## Revision history
 

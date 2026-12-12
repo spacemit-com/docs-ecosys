@@ -1,6 +1,6 @@
 sidebar_position: 1
 
-# 1. Android 代码下载与编译指南
+# Android 代码下载与编译指南
 
 ## 修订记录
 

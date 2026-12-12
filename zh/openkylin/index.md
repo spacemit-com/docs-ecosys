@@ -13,5 +13,5 @@ sidebar_position: 3
 
 # openKylin
 
-- [1. openKylin烧录启动指南](1_openkylin_flashing.md)
+- [openKylin烧录启动指南](1_openkylin_flashing.md)
 

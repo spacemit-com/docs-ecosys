@@ -2,7 +2,7 @@ sidebar_position: 2
 
 # Ubuntu
 
-- [1. Ubuntu Flashing and Boot Guide](1_ubuntu_flashing.md)
+- [Ubuntu Flashing and Boot Guide](1_ubuntu_flashing.md)
 
 ## Support status
 

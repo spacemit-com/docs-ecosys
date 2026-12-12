@@ -13,7 +13,7 @@ sidebar_position: 4
 
 # Android
 
-- [1. Android 代码下载与编译指南](1_android_build.md)
+- [Android 代码下载与编译指南](1_android_build.md)
 
 ## 支持现状
 
@@ -21,4 +21,4 @@ sidebar_position: 4
 |--------------|----------|
 | Android 17 (android-17-v1.0) | SpacemiT 维护，基于 riseproject-dev/android_manifest |
 
-详细说明、代码下载和编译步骤见 [1. Android 代码下载与编译指南](1_android_build.md)。
+详细说明、代码下载和编译步骤见 [Android 代码下载与编译指南](1_android_build.md)。
