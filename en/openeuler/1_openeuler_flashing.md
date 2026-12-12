@@ -1,6 +1,6 @@
 sidebar_position: 1
 
-# 1. openEuler Flashing and Boot Guide
+# openEuler Flashing and Boot Guide
 
 ## Revision history
 

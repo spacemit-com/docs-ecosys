@@ -1,6 +1,6 @@
 sidebar_position: 1
 
-# 1. openEuler烧录启动指南
+# openEuler烧录启动指南
 
 ## 修订记录
 

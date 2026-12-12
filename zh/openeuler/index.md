@@ -13,5 +13,5 @@ sidebar_position: 4
 
 # openEuler
 
-- [1. openEuler烧录启动指南](1_openeuler_flashing.md)
+- [openEuler烧录启动指南](1_openeuler_flashing.md)
 

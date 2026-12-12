@@ -1,6 +1,6 @@
 sidebar_position: 1
 
-# 1. Ubuntu烧录启动指南
+# Ubuntu烧录启动指南
 
 ## 修订记录
 

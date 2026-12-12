@@ -1,6 +1,6 @@
 sidebar_position: 1
 
-# 1. Ubuntu Flashing and Boot Guide
+# Ubuntu Flashing and Boot Guide
 
 ## Revision history
 
