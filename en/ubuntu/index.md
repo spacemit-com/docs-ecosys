@@ -8,9 +8,5 @@ sidebar_position: 2
 
 | Ubuntu version  | Support status |
 |-----------------|----------------|
-| 26.04 LTS       | SpacemiT provides the images and the build instructions. Canonical does not support this version on K3 yet. |
-| 26.10 and later | Supported by Canonical. |
-
-For downloads, image builds and flashing steps, see [Ubuntu Flashing and Boot Guide](1_ubuntu_flashing.md).
-
-SpacemiT plans to provide one unified K3 firmware package, to update firmware through fwupd, and to leave each operating system's image and maintenance to the corresponding vendor. See the "Future direction" section of the guide.
+| 26.04 LTS | SpacemiT provides K3 preinstalled images with a vendor kernel and instructions for building them. |
+| 26.10 | Ubuntu officially supports the K3 Pico-ITX and K3 CoM260 Kit. |

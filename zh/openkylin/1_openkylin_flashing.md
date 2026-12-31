@@ -19,6 +19,7 @@ sidebar_position: 1
 | --- | --- | --- |
 | 001 | 2026-05-19 | 初始版本 |
 | 002 | 2026-12-25 | 补充 SpacemiT K3 平台 openKylin 3.0 镜像获取、烧录、首次启动与分区扩容说明 |
+| 003 | 2026-12-31 | 补充镜像校验来源、排针说明及根文件系统扩容条件 |
 
 ## 1. 概述
 
@@ -26,8 +27,8 @@ openKylin 社区自 3.0 版本起提供面向 SpacemiT K3（RISC-V RVA23）的�
 
 | 镜像版本 | 形态说明 | 文件名 | 大小 |
 | --- | --- | --- | --- |
-| openKylin 3.0 Embedded | 带 UKUI 桌面环境 | `openKylin-Embedded-V3.0-Release-spacemit-k3-riscv64.zip` | 约 4.8 GB |
-| openKylin 3.0 Server | 无桌面服务器版本 | `openKylin-Server-V3.0-Release-spacemit-k3-riscv64.zip` | 约 962 MB |
+| openKylin 3.0 Embedded | 带 UKUI 桌面环境 | `openKylin-Embedded-V3.0-Release-spacemit-k3-riscv64.zip` | 约 4.8 GiB |
+| openKylin 3.0 Server | 无桌面服务器版本 | `openKylin-Server-V3.0-Release-spacemit-k3-riscv64.zip` | 约 962 MiB |
 
 两种镜像均以 SpacemiT 标准 `.zip` 刷机包格式发布，内含引导固件、分区表及系统分区，可直接使用进迭时空官方烧录工具 TitanTools（图形界面）或 `flashserver`（命令行）烧录至 K3 开发板（如 K3 Pico-ITX、K3 CoM260 Kit）。
 
@@ -40,20 +41,22 @@ openKylin 社区自 3.0 版本起提供面向 SpacemiT K3（RISC-V RVA23）的�
 - 官方发布目录：<https://releases.openkylin.top/3.0/>
 - 国内镜像站参考（华中科技大学）：<https://mirrors.hust.edu.cn/openkylin-cdimage/3.0/>
 
-下载完成后建议核对校验值：
+请将下载文件的 SHA256 与官方发布目录中的 [SHA256SUMS](https://releases.openkylin.top/3.0/SHA256SUMS) 核对。下表列出 3.0 镜像的校验值。若不一致，请勿烧录。
 
 | 文件名 | MD5 | SHA256 |
 | --- | --- | --- |
 | `openKylin-Embedded-V3.0-Release-spacemit-k3-riscv64.zip` | `aae9c0c20d4caa071bc5dd77b8b18d9e` | `b3782af13ab1e5e9b76a7d3e6058b374230c6a2755526f3cf819928eb7d787b4` |
 | `openKylin-Server-V3.0-Release-spacemit-k3-riscv64.zip` | `b4704c91c1951bc9d2eb741270f81398` | `24b73001142f4731f67b9cf987256a0987c224d3e40e521d13bba4166bc01531` |
 
-Linux 主机可执行：
+以下 Linux 和 Windows 命令以 Embedded 版为例。使用 Server 版时，请替换为表中的 Server 文件名。
+
+**Linux**
 
 ```bash
 sha256sum openKylin-Embedded-V3.0-Release-spacemit-k3-riscv64.zip
 ```
 
-Windows PowerShell 可执行：
+**Windows PowerShell**
 
 ```powershell
 Get-FileHash openKylin-Embedded-V3.0-Release-spacemit-k3-riscv64.zip -Algorithm SHA256
@@ -61,7 +64,7 @@ Get-FileHash openKylin-Embedded-V3.0-Release-spacemit-k3-riscv64.zip -Algorithm 
 
 ### 2.2 准备工具与硬件
 
-- **烧录工具**：下载并安装 TitanTools（支持 Windows 和 Linux），具体说明参见 [刷机工具使用手册](https://www.spacemit.com/community/document/info?lang=zh&nodepath=tools/user_guide/flasher_user_guide.md)。
+- **烧录工具**：在 Windows 或 Linux 上使用 TitanTools 图形界面，或按第 4.2 节获取 `flashserver`。下载和安装说明见[刷机工具使用手册](https://www.spacemit.com/community/document/info?lang=zh&nodepath=tools/user_guide/flasher_user_guide.md)。
 - **硬件连接**：开发板对应供电电源、一根支持数据传输的 USB Type-C 线缆。K3 烧录口仅用于数据传输、不向主板供电，烧录过程中需通过供电口保持独立供电。
 
 ## 3. 进入烧录模式
@@ -86,27 +89,31 @@ Get-FileHash openKylin-Embedded-V3.0-Release-spacemit-k3-riscv64.zip -Algorithm 
 
 ### 3.2 K3 CoM260 Kit
 
+> 下文引脚编号以进迭时空 [K3 CoM260 用户指南](https://www.spacemit.com/community/document/info?lang=zh&nodepath=ecohardware/k3_series/k3_com260/com260_user_guide.md) 第 5.3 节的 12 针排针表为准。短接或接线前，请核对载板版本、1 脚方向及信号名。
+
 - **未上电状态**
 
-  1. 将 12-pin 调试排针上的 `FC_REC`（Pin 10）与 `GND` 短接。
-  2. 接入 12V/19V DC 电源上电。
+  1. 将 12 针调试排针上的 `FC_REC`（`FORCE_RECOVERY`，10 脚）与 `GND`（9 脚或 11 脚）短接。
+  2. 接入 12 V / 5 A 或 19 V / 2.37 A 直流电源，等待 2～3 秒。
   3. 断开 `FC_REC` 与 `GND` 的短接。
   4. 用 USB Type-C 数据线将载板 USB Type-C 口连接至主机。
 
 - **已开机状态**
 
   1. 将 12-pin 调试排针上的 `FC_REC`（Pin 10）与 `GND` 短接并保持。
-  2. 短按一次 `SYS_RST`（将 Pin 8 与 `GND` 短接后断开）。
+  2. 将复位信号（8 脚，手册标为 `PMIC_RST_OUTn`）与 `GND` 短接后立即断开。
   3. 断开 `FC_REC` 与 `GND` 的短接。
   4. 用 USB Type-C 数据线将载板 USB Type-C 口连接至主机。
 
 ## 4. 烧录镜像
 
+> 烧录会覆盖目标存储上的数据。请先备份，确认目标板和镜像版本，并在烧录过程中保持供电。以下两种方式任选其一。
+
 ### 4.1 TitanTools（图形界面，推荐）
 
 1. 打开 TitanTools，进入 **研发工具 → 单机烧录**。
 2. 点击 **扫描设备**，确认列表识别到 K3 设备的刷机序列号。
-3. 点击 **选择刷机文件**，选中下载好的 `.zip` 镜像包（其余开关保持默认关闭即可）。
+3. 点击 **选择刷机文件**，选中下载的 `.zip` 镜像包。等待解压完成，其他选项保持默认设置。
 4. 点击 **开始刷机**，等待进度条达到 100% 且日志区域输出 `Successful flashing!`（Embedded 镜像烧录约需 5～6 分钟，视 USB 线缆与接口速率而定）。
 5. 烧录完成后，拔掉连接主机的 USB 烧录数据线，重新给开发板上电。
 
@@ -132,15 +139,26 @@ Get-FileHash openKylin-Embedded-V3.0-Release-spacemit-k3-riscv64.zip -Algorithm 
 
 ### 5.2 扩展根文件系统容量
 
-通过 TitanTools 或 `flashserver` 烧录完成后，根分区（板载 UFS 通常为 `/dev/sda3`）已占满磁盘剩余空间，但文件系统默认仍保持镜像初始大小（Embedded 版本约 12 GB），需手动在线扩容。
+部分 Embedded 镜像首次启动时，根文件系统约为 12 GB，可能尚未使用整个分区。
 
-先通过 `lsblk -e 7` 与 `df -h /` 确认根分区设备名，然后直接执行：
+请先备份数据，再在开发板上检查根文件系统类型、分区大小和可用空间。
 
 ```bash
-sudo resize2fs /dev/sda3
+findmnt -no SOURCE,FSTYPE /
+lsblk -e 7 -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS
+df -h /
 ```
 
-若 `lsblk` 显示分区本身尚未占满整盘容量，可先安装 `cloud-guest-utils` 并执行 `sudo growpart /dev/sda 3`，再运行 `resize2fs`。完成后再次执行 `df -h /`，确认根分区可用空间已更新为整盘实际容量。
+以下示例仅适用于根文件系统为 **ext4** 且位于 `/dev/sda3` 的情况。若设备名、分区号或文件系统类型不同，请勿直接照抄命令。
+
+1. 若文件系统已使用整个分区，且分区后没有需要分配的空间，无需操作。
+2. 若分区已占满磁盘剩余空间，但文件系统仍较小，跳过分区调整，直接执行第 3 步。仅当第 3 分区后有连续未分配空间且需要使用该空间时，才安装 `cloud-guest-utils` 并执行 `sudo growpart /dev/sda 3`。用 `lsblk` 确认分区已扩大后再继续。
+3. 执行以下命令扩展 ext4 文件系统，并核对扩容结果。
+
+   ```bash
+   sudo resize2fs /dev/sda3
+   df -h /
+   ```
 
 ## 6. 参考链接
 

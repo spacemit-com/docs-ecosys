@@ -9,16 +9,12 @@
  * @FilePath: \doc\docs-ecosys\zh\android\index.md
  * @Description:
 -->
-sidebar_position: 4
+sidebar_position: 5
 
 # Android
 
-- [Android 代码下载与编译指南](1_android_build.md)
+- [Android 编译与烧录指南](1_android_build.md)
 
-## 支持现状
+## 适用范围
 
-| Android 版本 | 支持状态 |
-|--------------|----------|
-| Android 17 (android-17-v1.0) | SpacemiT 维护，基于 riseproject-dev/android_manifest |
-
-详细说明、代码下载和编译步骤见 [Android 代码下载与编译指南](1_android_build.md)。
+本文使用 [RISE Android 17 v1.0](https://github.com/riseproject-dev/android_manifest/releases/tag/android-17-v1.0) 发布的 K3 Pico-ITX 镜像和源码清单。

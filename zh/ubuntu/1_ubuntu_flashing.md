@@ -8,20 +8,16 @@ sidebar_position: 1
 |----------|------------|--------------------------------------------------------------|
 | 001      | 2026-05-19 | 初始版本                                                     |
 | 002      | 2026-12-02 | 补充 Ubuntu 在 K3 上的支持现状、镜像获取与制作、烧录与安装方式，以及固件与系统的后续演进方向 |
+| 003 | 2026-12-31 | 修正硬件手册链接，区分预装镜像和官方安装流程，补充分区核对步骤 |
 
 ## 1. 概述
 
-Ubuntu 在 K3 平台上的支持分成两个阶段：
+根据 K3 开发板所用的 Ubuntu 版本选择安装方式。第 2 节和第 3 节是两条独立的安装路径。烧录前请备份目标存储上的数据。
 
 | Ubuntu 版本   | 支持状态      | 镜像来源 | 说明 |
 |---------------|---------------|----------|------|
-| 26.04 LTS     | SpacemiT 维护 | [K3-Ubuntu-Images](https://github.com/spacemit-com/K3-Ubuntu-Images) | Ubuntu 官方当前尚未支持该版本。镜像使用 SpacemiT 维护的厂商内核（vendor kernel，即 SpacemiT 自行维护的内核，不是 Ubuntu 官方内核），由 SpacemiT 提供镜像、制作方式和后续支持。 |
-| 26.10 及之后 | Ubuntu 官方支持 | Ubuntu 官方发布 | 从 Ubuntu 26.10 开始，K3 进入 Ubuntu 官方支持列表，安装方式以 Ubuntu 官方文档为准。 |
-
-需要说明两点：
-
-- Ubuntu 官方文档表示，26.04 LTS 可能在后续某个时间点获得官方支持。在官方支持之前，26.04 镜像由 SpacemiT 提供和维护。
-- SpacemiT 提供的一体化镜像使用厂商内核，Canonical 不为这类镜像提供支持。
+| 26.04 LTS | SpacemiT 维护 | [K3-Ubuntu-Images](https://github.com/spacemit-com/K3-Ubuntu-Images) | 预装镜像采用 SpacemiT 厂商内核。镜像相关问题请向 SpacemiT 反馈。 |
+| 26.10 | Ubuntu 官方支持 | Ubuntu 官方发布 | K3 从此版本开始获得 Ubuntu 官方支持。先更新 EDK2 固件，再从 U 盘安装。 |
 
 ## 2. Ubuntu 26.04 LTS（SpacemiT 提供）
 
@@ -32,17 +28,19 @@ Ubuntu 在 K3 平台上的支持分成两个阶段：
 | 文件 | 用途 |
 |------|------|
 | `ubuntu-26.04-preinstalled-desktop-riscv64.img.zst` | 用于 fastboot 烧录 |
-| `ubuntu-26.04-preinstalled-desktop-riscv64.tar.gz` | 用于 Titantools 烧录 |
+| `ubuntu-26.04-preinstalled-desktop-riscv64.tar.gz` | 用于 TitanTools 烧录 |
 
 镜像内包含固件分区、EFI 系统分区、cloud-init 使用的 CIDATA 分区，以及 ext4 格式的 writable 根文件系统。系统已经预装 Ubuntu 桌面和 Chromium 浏览器。
 
 ### 2.2 自行制作镜像
 
-制作镜像需要一台 Ubuntu 26.04 主机：
+自行制作镜像需要一台 Ubuntu 26.04 主机。使用预构建镜像时，可跳到第 2.3 节。
+
+`make image` 和 `make image-debug` 都会清空 `workdir/`。如需保留已有镜像，请先将其移出该目录。
 
 ```bash
 sudo apt-get update
-sudo apt-get install git snapd qemu-user-static ubuntu-dev-tools \
+sudo apt-get install git make zstd snapd qemu-user-static ubuntu-dev-tools \
                      python3-yaml fastboot
 sudo snap install --classic ubuntu-image
 
@@ -57,27 +55,36 @@ make image
 workdir/ubuntu-26.04-preinstalled-desktop-riscv64.img
 ```
 
-`make image-debug` 会先清理再执行一次调试构建。
-
 ### 2.3 烧录镜像
 
-#### 方式一：Titantools（图形界面，支持 Windows 和 Linux）
+先按第 3.2 节对应板型的步骤进入烧录模式。使用 `.tar.gz` 包时选择 TitanTools，使用 `.img.zst` 或 `.img` 文件时选择 fastboot。烧录 26.04 预装镜像无需执行第 3.3 节的固件更新。
 
-1. 安装 Titantools。
-2. 按住开发板上的 FDL/Download 按键，然后上电，让开发板进入烧录模式，再用 USB 线把开发板连接到主机。
-3. 打开 **Dev Tools → USB Download**。
-4. 点击 **Scan Device**，选择识别到的开发板。
+#### 方式一：TitanTools（图形界面，支持 Windows 和 Linux）
+
+1. 参考[刷机工具使用手册](https://www.spacemit.com/community/document/info?lang=zh&nodepath=tools/user_guide/flasher_user_guide.md)安装 TitanTools。
+2. 确认开发板已进入烧录模式并通过 USB 数据线连接到主机。
+3. 打开 **研发工具 → 单机烧录**。
+4. 点击 **扫描设备**，选择目标开发板。
 5. 选择 `.tar.gz` 压缩包，或者选择解压后的目录。
-6. 点击 **Start Flashing** 开始烧录。
+6. 点击 **开始刷机**，等待烧录完成。
 
 #### 方式二：fastboot（需要 Ubuntu 22.04 或更高版本的主机）
 
+若使用第 2.1 节的预构建镜像，将下方的 `/path/to/` 替换为实际路径。如果已完成第 2.2 节，请跳过本段命令，使用后面的本地构建命令。
+
 ```bash
-sudo apt-get install git ubuntu-dev-tools fastboot
+sudo apt-get update
+sudo apt-get install git make ubuntu-dev-tools fastboot python3-yaml zstd
 git clone https://github.com/spacemit-com/K3-Ubuntu-Images.git gadget
 cd gadget
 
 make IMG=/path/to/ubuntu-26.04-preinstalled-desktop-riscv64.img.zst all
+```
+
+若使用第 2.2 节生成的镜像，请在已有的 `gadget/` 目录执行以下命令。
+
+```bash
+make IMG=workdir/ubuntu-26.04-preinstalled-desktop-riscv64.img all
 ```
 
 烧录过程中使用的 `u-boot.itb` 只会被加载到内存，作为临时的 fastboot 服务运行，不会写入开发板存储。
@@ -86,13 +93,11 @@ make IMG=/path/to/ubuntu-26.04-preinstalled-desktop-riscv64.img.zst all
 
 默认用户名为 `ubuntu`，默认密码也是 `ubuntu`。首次登录后必须修改密码。版本相关的已知问题和烧录后的补充步骤，请查看仓库的 Release Notes。
 
-## 3. Ubuntu 26.10 及之后（Ubuntu 官方支持）
+## 3. Ubuntu 26.10（Ubuntu 官方支持）
 
 从 Ubuntu 26.10 开始，Ubuntu 官方支持 SpacemiT K3。完整的安装步骤以 Ubuntu 官方文档为准：
 
 <https://ubuntu.com/hardware/docs/boards/how-to/ubuntu_supported/spacemit-k3/>
-
-主要流程如下。
 
 ### 3.1 下载官方镜像
 
@@ -108,48 +113,57 @@ Ubuntu 26.10 的 riscv64 镜像发布在 cdimage 的 release 目录：
 | `ubuntu-26.10-live-server-riscv64.iso` | 服务器版安装镜像 |
 | `SHA256SUMS`、`SHA256SUMS.gpg` | 校验和文件及其签名 |
 
-下载后先校验镜像完整性，再写入 U 盘：
+将所选 ISO 和 `SHA256SUMS` 放在同一目录，在该目录中执行以下命令。
 
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing
 ```
 
-Ubuntu 官方的 K3 文档只说明要下载预览镜像并用 U 盘安装，没有直接给出下载链接。上面这个目录是 Ubuntu 26.10 正式发布目录，riscv64 的桌面和服务器安装镜像都在里面。
+确认所选 ISO 的校验结果为 `OK`。该命令只比对文件校验值，不验证 `SHA256SUMS.gpg` 签名。
 
 ### 3.2 让开发板进入烧录模式
 
 | 开发板 | 操作 |
 |--------|------|
 | K3 Pico-ITX | 断电，按住 FDL Flashing 按键，给第一个 USB-C 口接上电源，松开按键，然后用 USB-C 线把第二个 USB-C 口连接到主机。 |
-| K3 CoM260 | 断电，短接 12-pin 调试排针上的 FORCE_RECOVERY/FC_REC 与 GND，通过 12V DC 接口上电，松开短接，然后用 USB-C 线把载板上的 USB-C 口连接到主机。该 USB-C 口不负责给开发板供电。 |
+| K3 CoM260 Kit | 断电，按载板手册确认 12 针调试排针的方向。短接 `FC_REC` 和 `GND`，接入配套直流电源后断开短接。用 USB-C 数据线将载板连接至主机，保持独立供电。 |
 
 ### 3.3 在主机上刷新 K3 固件
 
-开发板保持在烧录模式并连接主机，在主机终端执行：
+Canonical 将此脚本标为**实验性**。开发板进入烧录模式后，在 Ubuntu 主机上下载脚本并检查内容。
 
 ```bash
-curl https://raw.githubusercontent.com/canonical/spacemit-k3-flash-firmware/refs/heads/main/flash-k3-firmware.sh | bash
+curl -fL https://raw.githubusercontent.com/canonical/spacemit-k3-flash-firmware/refs/heads/main/flash-k3-firmware.sh -o flash-k3-firmware.sh
+less flash-k3-firmware.sh
 ```
 
-脚本会从 Ubuntu 软件源下载固件包，解出固件内容，然后调用 SpacemiT 的烧录工具写入开发板。Ubuntu 官方目前把这个主机端固件烧写脚本标记为实验性。
+确认目标板和脚本内容后，再执行以下命令。脚本会检查依赖，从 Ubuntu RISC-V 团队的 K3 PPA 下载固件，并调用 SpacemiT 工具写入 SPI NOR。写入期间请勿断电。
+
+```bash
+bash flash-k3-firmware.sh
+```
 
 ### 3.4 删除残留的 cloud-init 分区（按需）
 
-如果开发板之前安装过 SpacemiT 提供的一体化镜像，需要先登录系统（`ubuntu` / `ubuntu`），用 `sudo fdisk /dev/sda` 找到那个 64 MB 的 cloud-init 分区并删除，然后写回分区表。没有安装过则跳过这一步。
+仅当板载 UFS 上残留 SpacemiT 预装镜像的 `CIDATA` 分区时才需要此步骤。它可能干扰 Ubuntu 安装程序。若不存在该分区，请跳到第 3.5 节。
+
+1. 重新启动到原有系统，使用当前账号登录，备份重要数据。
+2. 执行 `lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,PARTLABEL,MOUNTPOINTS`，核对 UFS 设备、卷标和挂载点。Canonical 示例中的 `/dev/sda2` 为 64 MiB，仅凭大小或分区号不能确定目标。
+3. 确认目标为已卸载的旧 `CIDATA` 分区后，按照第 3 节链接中的 Canonical 指南操作。仅在整盘为 `/dev/sda` 时使用 `sudo fdisk /dev/sda`。用 `p` 核对分区表，再用 `d` 选择已确认的分区。再次用 `p` 检查，确认只有目标分区被删除后才用 `w` 写入。如有疑问，用 `q` 退出且不保存。
 
 ### 3.5 从 U 盘启动并安装 Ubuntu
 
-1. 把 3.1 节下载的镜像写入 U 盘。
-2. 连接显示器（或串口控制台）和键盘鼠标。
+1. 将校验通过的 ISO 作为磁盘镜像写入 U 盘。此操作会清空 U 盘。
+2. 桌面版需要显示器、键盘和鼠标。服务器版可使用显示器和键盘，也可使用串口控制台。
 3. 重启开发板，按 **F2** 进入 Boot Manager，选择 U 盘启动。
 4. 按安装程序提示，把系统安装到板载 UFS 或 NVMe。UFS 在系统中通常显示为 `sda`。
 5. 安装完成后重启，进入新系统。
 
-串口控制台的波特率是 115200。Pico-ITX 的串口在 "UART DEBUG" 排针上，CoM260 的串口在 12-pin 调试排针上。桌面安装通常需要 3 到 5 分钟才能进入图形界面。
+串口控制台的波特率是 115200。Pico-ITX 的串口在 "UART DEBUG" 排针上，CoM260 的串口在 12-pin 调试排针上。接线时请根据载板手册确认排针方向和信号名。桌面版安装程序可能需要 3 到 5 分钟才能显示图形界面。
 
 ### 3.6 安装后更新固件
 
-K3 目前还不支持 fwupd，固件需要通过 `spacemit-firmware` 包更新：
+按 Canonical 的 K3 指南，在已安装 Ubuntu 26.10 的开发板上执行以下命令，通过 `spacemit-firmware` 更新固件。该指南暂未提供 `fwupd` 更新流程。
 
 ```bash
 sudo add-apt-repository ppa:ubuntu-risc-v-team/k3
@@ -159,20 +173,10 @@ sudo apt install spacemit-firmware
 
 这个包的安装脚本会直接在开发板上重新烧写并校验固件。
 
-## 4. 后续趋势
-
-SpacemiT 后续会统一固件和系统更新的方式，方向如下：
-
-- **统一固件包**：SpacemiT 统一提供一份 K3 固件包，所有操作系统共用这一份固件。固件改由 SpacemiT 统一发布，不再随各个操作系统的镜像一起发布。
-- **fwupd 更新机制**：固件更新改用 fwupd 完成。这时用户在系统里执行 `fwupdmgr update` 就能升级固件，不再需要手动执行 `add-apt-repository` 和安装 `spacemit-firmware` 脚本包。
-- **系统由对应厂商维护**：操作系统交给各自的维护方负责，例如 Ubuntu 由 Canonical 维护，openKylin 由 openKylin 社区维护。SpacemiT 只负责固件和硬件适配，不再单独维护各个操作系统的镜像。
-
-上述内容目前是规划方向，具体发布时间和版本以 SpacemiT 后续的正式公告为准。上文的操作步骤适用于当前已经发布的镜像。
-
-## 5. 参考链接
+## 4. 参考链接
 
 - SpacemiT K3 Ubuntu 镜像仓库：<https://github.com/spacemit-com/K3-Ubuntu-Images>
 - Ubuntu 26.10 riscv64 官方镜像下载目录：<https://cdimage.ubuntu.com/ubuntu/releases/stonking/release/>
 - Ubuntu 官方 K3 支持文档：<https://ubuntu.com/hardware/docs/boards/how-to/ubuntu_supported/spacemit-k3/>
-- K3 Pico-ITX 用户指南：<https://www.spacemit.com/community/document/info?lang=en&nodepath=hardware/eco/k3_pico/pico_user_guide.md>
-- K3 CoM260 用户指南：<https://www.spacemit.com/community/document/info?lang=en&nodepath=hardware/eco/k3_com260/com260_user_guide.md>
+- K3 Pico-ITX 用户指南：<https://www.spacemit.com/community/document/info?lang=zh&nodepath=ecohardware/k3_series/k3_pico/pico_user_guide.md>
+- K3 CoM260 用户指南：<https://www.spacemit.com/community/document/info?lang=zh&nodepath=ecohardware/k3_series/k3_com260/com260_user_guide.md>
