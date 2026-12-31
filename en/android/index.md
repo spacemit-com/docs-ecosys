@@ -1,13 +1,9 @@
-sidebar_position: 4
+sidebar_position: 5
 
 # Android
 
 - [Android Build and Flash Guide](1_android_build.md)
 
-## Support status
+## Scope
 
-| Android version | Support status |
-|-----------------|----------------|
-| Android 17 (android-17-v1.0) | Maintained by SpacemiT, based on riseproject-dev/android_manifest |
-
-For source download and build steps, see [Android Build and Flash Guide](1_android_build.md).
+This guide uses the K3 Pico-ITX images and source manifest from [RISE Android 17 v1.0](https://github.com/riseproject-dev/android_manifest/releases/tag/android-17-v1.0).

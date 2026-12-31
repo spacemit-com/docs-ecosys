@@ -7,10 +7,13 @@ sidebar_position: 1
 | Version | Date       | Description     |
 |---------|------------|-----------------|
 | 001     | 2026-12-11 | Initial version |
+| 002 | 2026-12-31 | Documented RISE prebuilt images, Git LFS, kernel builds, and first installation. |
+
+This guide covers the **K3 Pico-ITX**. To install a prebuilt image, download `rise-android-17-v1.0-k3-pico-itx.tar.gz` and `SHA256SUMS` from the [RISE Android 17 v1.0 release](https://github.com/riseproject-dev/android_manifest/releases/tag/android-17-v1.0) and skip to Section 5. To build from source, start with Section 1.
 
 ## 1. Disk space
 
-| Item | Actual size |
+| Item | Example size |
 |------|-------------|
 | `.repo` Git/LFS | 325.57 GB |
 | Source and prebuilt files | 107.89 GB |
@@ -18,34 +21,17 @@ sidebar_position: 1
 | Build output (`out`) | 100.95 GB |
 | Source and build output combined | **534.42 GB** |
 
-You need 535 GB or more of free space. Adding `--depth=1` significantly reduces the `.repo` footprint and is recommended when disk space is tight.
+These measurements come from one build and are rounded independently. Allow at least 535 GB plus space for temporary files and packaging. The `--depth=1` option reduces Git history. Actual usage depends on the sync and build settings.
 
 ## 2. Build environment
 
 ### 2.1 Host requirements
 
-Building Android 17 is resource-intensive. The recommended host configuration is:
-
-| Item | Minimum | Recommended |
-|------|---------|-------------|
-| OS | 64-bit Linux, Ubuntu 20.04 LTS | Ubuntu 22.04 LTS |
-| CPU | 8 cores | 32 cores or more (the `-j128` build flag corresponds to roughly 64+ cores) |
-| RAM | 16 GB | 64 GB or more |
-| Disk | 535 GB (see section 1) | SSD, 1 TB or more |
-| Swap | Recommended, ≥ 16 GB | — |
-
-> **Note**: `-j128` launches 128 parallel build jobs. On a machine with fewer cores, lower the `-j` value to avoid running out of memory (OOM).
-
-The complete official host requirements are at: <https://source.android.com/docs/setup/start/requirements>
+Use x86-64 Linux and Bash. The [AOSP setup guide](https://source.android.com/docs/setup/start) specifies at least 64 GB of RAM and 400 GB of free disk space for a standard checkout and build. For K3, plan for the larger workspace in Section 1.
 
 ### 2.2 Install dependencies
 
-Android builds require a Linux host (Ubuntu 22.04 LTS or later is recommended). The authoritative list of host packages is in the official documentation:
-
-- Google: <https://source.android.com/docs/setup/start/initializing>
-- Tsinghua TUNA mirror guide: <https://mirrors.tuna.tsinghua.edu.cn/help/AOSP/>
-
-The packages below are a **reference** for Ubuntu 22.04. **The actual set of required packages depends on your Ubuntu version; use the official documentation as the authoritative source. This list is not guaranteed to be complete or fully applicable to your environment.**
+The following example uses Ubuntu 22.04. RISE stores some prebuilt files in Git LFS. Install and initialize Git LFS before syncing the source. If your `repo` launcher lacks `--git-lfs` support, follow the AOSP setup guide to update Repo.
 
 ```shell
 sudo apt-get update
@@ -53,24 +39,16 @@ sudo apt-get install -y \
   git-core gnupg flex bison build-essential zip curl zlib1g-dev \
   libc6-dev-i386 libncurses-dev x11proto-core-dev libx11-dev \
   lib32z1-dev libgl1-mesa-dev libxml2-utils xsltproc unzip \
-  fontconfig python3 python3-pip repo
+  fontconfig python3 git-lfs repo
+git lfs install
+repo version
 ```
-
-Install the `repo` tool (if the system package is outdated, get the latest from Google):
-
-```shell
-mkdir -p ~/.local/bin
-curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo \
-  -o ~/.local/bin/repo
-chmod +x ~/.local/bin/repo
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-If access to Google servers is restricted, follow the Tsinghua TUNA AOSP mirror documentation to speed up the source download.
 
 ## 3. Download the source
 
-```plain
+Download the pinned `default.xml` for this release into a new directory. Run subsequent build and packaging commands from the `android/` source root.
+
+```bash
 mkdir -p android
 cd android
 
@@ -81,33 +59,14 @@ curl -fL --retry 5 \
 repo init \
   -u https://github.com/riseproject-dev/android_manifest.git \
   -b refs/tags/android-17-v1.0 \
-  -m default.xml --depth=1
+  -m default.xml --git-lfs --depth=1
 
 repo sync -m "$PWD/default.xml" -j24
 ```
 
-You may hit Google's anonymous rate limit during the sync:
-
-```yaml
-platform/prebuilts/vndk/v34:
-error: RPC failed; HTTP 429 curl 22 The requested URL returned error: 429
-fatal: error reading section header 'shallow-info'
-platform/prebuilts/vndk/v34: sleeping 4.0 seconds before retrying
-error: RPC failed; HTTP 429 curl 22 The requested URL returned error: 429
-fatal: expected flush after ref listing
-Syncing:  84% (917/1088), done in 3h6m12.777s
-================================================================================
-Repo command failed due to the following `SyncFailFastError` errors:
-GitCommandError: 'fetch --no-auto-gc --quiet --progress aosp ...' on platform/prebuilts/vndk/v34 failed
-stdout: error: RPC failed; HTTP 429 curl 22 The requested URL returned error: 429
-```
-
-When rate-limited, resume the sync with:
+If a server returns HTTP 429, wait for the rate limit to expire, then retry in the same directory with fewer concurrent downloads.
 
 ```shell
-GIT_CONFIG_COUNT=1 \
-GIT_CONFIG_KEY_0=http.version \
-GIT_CONFIG_VALUE_0=HTTP/1.1 \
 repo sync -m "$PWD/default.xml" \
   -j1 -c --no-tags --optimized-fetch \
   --retry-fetches=2 --fail-fast
@@ -117,23 +76,18 @@ repo sync -m "$PWD/default.xml" \
 
 ### 4.1 Full build
 
-```shell
-cd android
+The packaging script in this repository reads `out/target/product/k3/`, so set `OUT_DIR` to `out`. Adjust the number of parallel jobs to suit your CPU and available memory. Reduce `-j` if the build runs out of memory.
+
+```bash
+export OUT_DIR=out
 source build/envsetup.sh
 lunch aosp_k3_pico_itx-trunk_staging-userdebug
-m -j128
+m -j24
 ```
 
-`-j128` launches 128 parallel build jobs. Adjust the value to match your host's core count; a value between 1× and 1.5× the logical core count is recommended. Lower it if you run into OOM:
-
-| Logical cores | Recommended `-j` |
-|---------------|-----------------|
-| 16 | `-j16` – `-j24` |
-| 32 | `-j32` – `-j48` |
-| 64 | `-j64` – `-j96` |
-| 128 or more | `-j128` |
-
 ### 4.2 Build output
+
+These files are in `out/target/product/k3/`. Sizes vary by build.
 
 | File | Size (bytes) | Purpose |
 |------|-------------|---------|
@@ -153,7 +107,8 @@ m -j128
 | `u-boot.itb` | 2,260,373 | U-Boot prebuilt |
 | `fw_dynamic.itb` | 279,525 | Copied from the original firmware binary per build rules |
 | `env.bin` | 65,536 | Boot environment |
-| `flash_pico_itx.sh` | 24,120 | Official K3 flash script — inspect only, do not run here |
+| `flash_pico_itx.sh` | 24,120 | RISE flashing script for the K3 Pico-ITX |
+| `partition_nor.json` | — | SPI NOR partition table required for packaging |
 | `factory/FSBL.bin` | 470,976 | First-stage bootloader |
 | `factory/bootinfo_spinor.bin` | 80 | SPI-NOR boot info |
 | `factory/bootinfo_spinand.bin` | 80 | SPI-NAND boot info |
@@ -162,80 +117,80 @@ m -j128
 
 ### 4.3 Package the images
 
-`genzip.sh` is not part of the Android source tree. Download [genzip.sh](genzip.sh) and place it in the Android source root:
+Save [genzip.sh](https://raw.githubusercontent.com/spacemit-com/docs-ecosys/main/zh/android/genzip.sh) from this repository in the Android source root. The script uses GNU utilities. Run it on the Linux build host.
 
-```shell
-chmod +x android/genzip.sh
-```
-
-It takes a product name argument (default: `pico`):
-
-```shell
-cd android
+```bash
+chmod +x genzip.sh
 ./genzip.sh pico
 ```
 
-The script runs these steps in order:
+The script checks the files in Section 4.2, copies them to a temporary directory, and generates a `SHA256SUMS` file inside the package. The `pico` argument sets the package name only. It does not change the build target.
 
-1. **Verify outputs**: checks that all files to be packaged exist under `out/target/product/k3/`; exits with an error if any are missing.
-2. **Copy to a staging directory**: copies the outputs to `spacemit-k3-android17-<product>/`.
-3. **Generate inner SHA256SUMS**: computes SHA256 for every file in the staging directory and writes `SHA256SUMS` inside the package.
-4. **Create the zip**: archives the staging directory to `../packages/spacemit-k3-android17-<product>.zip`.
-5. **Generate outer SHA256SUMS**: computes SHA256 for the zip file and writes `../packages/SHA256SUMS`.
+| Output | Purpose |
+| --- | --- |
+| `../packages/spacemit-k3-android17-pico.zip` | Images, flash script, `factory/` directory, and internal checksum file |
+| `../packages/SHA256SUMS` | Checksum for the ZIP file. Repackaging overwrites this checksum file. |
 
-Output:
+To change the output directory, set `PKGDIR` to an absolute path.
 
-| File | Description |
-|------|-------------|
-| `../packages/spacemit-k3-android17-pico.zip` | Flash package containing all images and the inner checksum |
-| `../packages/SHA256SUMS` | Outer checksum for verifying the zip |
-
-You can override the output directory with the `PKGDIR` environment variable:
-
-```shell
+```bash
 PKGDIR=/path/to/output ./genzip.sh pico
 ```
 
-### 4.4 Build the kernel
+### 4.4 Rebuild the kernel (optional)
 
-Todo
+The Android checkout includes a prebuilt kernel. To modify it, follow the [RISE kernel build instructions](https://github.com/riseproject-dev/android_manifest/blob/android-17-v1.0/README.md#rebuild-the-kernels) in a separate workspace. Export the K3 build to `device/rise/spacemit/kernel/mainline/` in the Android source tree, then repeat Sections 4.1 and 4.3.
 
-## 5. Flash
+## 5. Flash the board
 
-> **Note**: Flashing Android images with the official SpacemiT Titan tools (Titantools) is not supported at this time. Use fastboot as described below.
+> **A first installation erases data.** The command below writes SPI NOR, recreates the UFS partition table, and initializes user data. Back up the board first. Connect only the target K3 Pico-ITX and keep power connected during flashing. The script cannot select a device by serial number.
 
-### 5.1 Set up fastboot
+### 5.1 Prepare the flashing host
 
-**Linux (Ubuntu)**
-
-```shell
-sudo apt install fastboot
-cd ~/k3
-export FASTBOOT="$(command -v fastboot)"
-```
-
-**Windows (Git Bash)**
-
-Install [Git for Windows](https://gitforwindows.org/) and extract [Windows Platform Tools](https://developer.android.com/tools/releases/platform-tools) to `C:\platform-tools`.
+RISE documents flashing on Linux. The example below uses Ubuntu. Make sure your account can access the USB device.
 
 ```bash
-export PATH="/c/platform-tools:$PATH"
-export FASTBOOT=/c/platform-tools/fastboot.exe
+sudo apt-get update
+sudo apt-get install fastboot adb usbutils tar unzip coreutils e2fsprogs
+export FASTBOOT="$(command -v fastboot)"
+"$FASTBOOT" --version
 ```
 
-### 5.2 Flash the board
+### 5.2 Verify and extract the package
 
-Extract the packaged images to the flashing computer and connect the board to that computer with a USB cable.
+Place the archive and its matching `SHA256SUMS` in an empty directory. In that directory, use one of the following procedures. Continue only if the selected archive passes verification. Keep the extracted `factory/` directory intact.
 
-Hold FDL → power on → release FDL to enter flash mode.
+**RISE prebuilt archive**
 
-In the extracted image directory, run:
+```bash
+sha256sum -c SHA256SUMS --ignore-missing &&
+  tar -xzf rise-android-17-v1.0-k3-pico-itx.tar.gz &&
+  cd rise-android-17-v1.0-k3-pico-itx
+```
 
-```shell
+**ZIP package built in Section 4.3**
+
+```bash
+sha256sum -c SHA256SUMS &&
+  unzip spacemit-k3-android17-pico.zip &&
+  cd spacemit-k3-android17-pico &&
+  sha256sum -c SHA256SUMS
+```
+
+### 5.3 First installation
+
+1. With power disconnected, hold `FDL`, apply power through the full-featured USB-C port or ATX connector, then release `FDL`.
+2. Connect the DRD USB-C port to the host with a data cable. This port does not power the board. Check that `lsusb -d 361c:1001` and `"$FASTBOOT" devices` detect the intended board.
+3. Check that the current directory contains `flash_pico_itx.sh` and its matching images. Once you have backed up the board, run the following command.
+
+```bash
 bash ./flash_pico_itx.sh --dfu --wipe
 ```
+
+After a successful flash, the script requests a reboot. If the board does not restart automatically, power cycle it.
 
 ## 6. References
 
 - Android 17 manifest release page: <https://github.com/riseproject-dev/android_manifest/releases/tag/android-17-v1.0>
 - Android 17 manifest README: <https://github.com/riseproject-dev/android_manifest/blob/android-17-v1.0/README.md>
+- [K3 Pico-ITX User Guide](https://www.spacemit.com/community/document/info?lang=en&nodepath=ecohardware/k3_series/k3_pico/pico_user_guide.md)

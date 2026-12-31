@@ -8,19 +8,20 @@ sidebar_position: 1
 |---------|------------|-----------------|
 | 001     | 2026-05-19 | Initial version |
 | 002 | 2026-12-28 | Added instructions for downloading openEuler 24.03 LTS SP4 for SpacemiT K3, flashing the firmware, preparing a TF card, configuring the device tree, and booting for the first time. |
+| 003 | 2026-12-31 | Clarified the tested board, archive extraction, firmware flashing, and header wiring. |
 
 ## 1. Overview
 
-openEuler has supported SpacemiT K3 (RISC-V RVA23) since 24.03 LTS SP3. We recommend **openEuler 24.03 LTS SP4** for the K3 CoM260 Kit. The steps in this guide were tested on the K3 CoM260 Kit. The community is still working on K3 Pico-ITX support. The bundled `k3_pico.dtb` file and the Pico-ITX instructions below are provided for reference and have not been tested on that board. openEuler distributes the boot firmware and system disk image separately.
+This guide uses **openEuler 24.03 LTS SP4** (RISC-V RVA23) for the K3 CoM260 Kit. The steps were tested on the K3 CoM260 Kit. The image includes `k3_pico.dtb`, but the K3 Pico-ITX steps are untested and provided for reference only. Download the boot firmware and system image separately.
 
 | File type | Contents | Filename | Download size |
 | --- | --- | --- | --- |
-| Boot firmware package | FSBL, ESOS, OpenSBI, U-Boot, and the SPI NOR partition table | `bl-spacemit-k3-RVA23.tar.zst` | About 1.1 MB |
-| System image | Command-line system without a desktop. The uncompressed image is about 4.2 GB and contains the boot and root partitions. | `openEuler-24.03-LTS-SP4-RVA23-OLK-generic.img.zst` | About 1.1 GB |
+| Boot firmware package | FSBL, ESOS, OpenSBI, U-Boot, and the SPI NOR partition table | `bl-spacemit-k3-RVA23.tar.zst` | About 1.1 MiB |
+| System image | Command-line system without a desktop. The uncompressed image is about 4.2 GB and contains the boot and root partitions. | `openEuler-24.03-LTS-SP4-RVA23-OLK-generic.img.zst` | About 1.1 GiB |
 
 First, use `fastboot` to flash the boot firmware to the onboard SPI NOR flash. Then write the system image to a TF (microSD) card and insert the card into the board's TF card slot to boot.
 
-> **Storage requirements** — This image uses 512-byte sectors. The kernel device tree enables only the onboard SD/TF card controller. It does not enable the onboard UFS storage with 4 KB sectors or support a USB root filesystem. **Write the image to a TF card and boot from the onboard TF card slot.** You cannot flash the system image directly to UFS with `fastboot` or boot from a USB card reader.
+> **Storage** — The SP4 image tested here uses 512-byte sectors. The onboard UFS uses 4 KiB sectors. Write the system image to a TF card and boot from the onboard slot. Do not write this image directly to UFS. Use a USB card reader only to prepare the card on the host.
 
 ## 2. Preparation
 
@@ -31,29 +32,40 @@ Download both the boot firmware package and the system image from either locatio
 - [Official openEuler release directory](https://dl-cdn.openeuler.openatom.cn/openEuler-24.03-LTS-SP4/embedded_img/riscv64/spacemit/com260/)
 - [ISRC mirror (China)](https://fast-mirror.isrc.ac.cn/openeuler/openEuler-24.03-LTS-SP4/embedded_img/riscv64/spacemit/com260/)
 
-Compare the SHA256 checksums of both downloads with the values in the table.
+Compare both SHA256 checksums with the corresponding `.sha256sum` files in the release directory. The table lists the values for the files used here. Stop if either check fails.
 
 | Filename | SHA256 |
 | --- | --- |
 | `bl-spacemit-k3-RVA23.tar.zst` | `dc02f1c74633801ed77da066ffbd0a425f9d488f8e70f246177541adaae08b27` |
 | `openEuler-24.03-LTS-SP4-RVA23-OLK-generic.img.zst` | `63a6e268d1525793cf881436359199a3e01eca0903ccfcd4fa5bc59f581852a7` |
 
-On Linux, use the following commands to verify and extract the files.
+Install the tools in Section 2.2 first. On Linux, calculate the checksums.
 
 ```bash
 sha256sum bl-spacemit-k3-RVA23.tar.zst openEuler-24.03-LTS-SP4-RVA23-OLK-generic.img.zst
+```
+
+Extract both files after verifying the checksums.
+
+```bash
 mkdir -p bl
 tar -xf bl-spacemit-k3-RVA23.tar.zst -C bl
 zstd -dk openEuler-24.03-LTS-SP4-RVA23-OLK-generic.img.zst
 ```
 
-On Windows, download `zstd.exe` before running the PowerShell commands below. You can ignore letter case when comparing checksums. The `tar` utility included with Windows 11 supports `.tar.zst` archives. On Windows 10, use `zstd.exe -d` to decompress the firmware archive to a `.tar` file, then extract that file with `tar -xf`.
+On Windows, place `zstd.exe` in the download directory and open PowerShell there. Calculate the checksums and compare them without regard to letter case.
 
 ```powershell
 Get-FileHash .\bl-spacemit-k3-RVA23.tar.zst -Algorithm SHA256
 Get-FileHash .\openEuler-24.03-LTS-SP4-RVA23-OLK-generic.img.zst -Algorithm SHA256
+```
+
+Once the checksums match, decompress with `zstd.exe` and extract the archive with `tar.exe`.
+
+```powershell
 mkdir bl -Force
-tar -xf .\bl-spacemit-k3-RVA23.tar.zst -C .\bl
+.\zstd.exe -dk .\bl-spacemit-k3-RVA23.tar.zst
+tar.exe -xf .\bl-spacemit-k3-RVA23.tar -C .\bl
 .\zstd.exe -dk .\openEuler-24.03-LTS-SP4-RVA23-OLK-generic.img.zst
 ```
 
@@ -61,7 +73,7 @@ After extraction, check that `bl/` contains all seven files — `bootinfo_spinor
 
 ### 2.2 Tools and hardware
 
-- **Host tools** — Install `fastboot` from [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools). Add its directory to `PATH` or run it from that directory. You also need [zstd](https://github.com/facebook/zstd/releases) to decompress the files, [Rufus](https://rufus.ie/en/) on Windows or `dd` on Linux to write the TF card, and a serial terminal such as MobaXterm on Windows or `tio` on Linux or macOS. If the K3 USB flashing driver is missing on Windows, follow the [Flashing Tool User Guide](https://www.spacemit.com/community/document/info?lang=en&nodepath=tools/user_guide/flasher_user_guide.md) to install it.
+- **Host tools** — Install `fastboot` from [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools). Add its directory to `PATH`. You also need [zstd](https://github.com/meta/zstd/releases) to decompress the files, [Rufus](https://rufus.ie/en/) on Windows or `dd` on Linux to write the TF card, and a serial terminal such as MobaXterm on Windows or `tio` on Linux or macOS. If the K3 USB flashing driver is missing on Windows, follow the [Flashing Tool User Guide](https://www.spacemit.com/community/document/info?lang=en&nodepath=tools/user_guide/flasher_user_guide.md) to install it.
 - **Hardware** — Prepare a K3 board, a compatible power supply, a USB Type-C data cable, a TF card of at least 8 GB, a card reader, and a 3.3 V USB-to-TTL serial adapter (115200 baud, 8N1). Keep the board on a separate power supply during flashing because the flashing port supplies no power. For the K3 CoM260 Kit, also prepare a jumper wire or jumper cap to short `FC_REC` to `GND`.
 
 ## 3. Enter flashing mode
@@ -86,41 +98,47 @@ Follow the steps for your board and its current power state.
 
 ### 3.2 K3 CoM260 Kit
 
+> Pin numbers follow the 12-pin header table in Section 5.3 of the SpacemiT [K3 CoM260 User Guide](https://www.spacemit.com/community/document/info?lang=en&nodepath=ecohardware/k3_series/k3_com260/com260_user_guide.md). Check the carrier board revision, pin 1 orientation, and signal names before wiring or shorting any pins.
+
 - **If the board is off**
 
-  1. On the 12-pin debug header, short `FC_REC` (pin 10) to `GND` (pin 9 or 11).
-  2. Connect a 12 V or 19 V DC power supply and wait 2–3 seconds.
+  1. On the 12-pin debug header, short `FC_REC` (`FORCE_RECOVERY`, pin 10) to `GND` (pin 9 or 11).
+  2. Connect a 12 V / 5 A or 19 V / 2.37 A DC power supply and wait 2–3 seconds.
   3. Remove the jumper between `FC_REC` and `GND`.
   4. Use a USB Type-C data cable to connect the USB Type-C port next to the Ethernet port on the carrier board to the host.
 
 - **If the board is on**
 
   1. On the 12-pin debug header, short `FC_REC` (pin 10) to `GND` and keep them connected.
-  2. Pulse `SYS_RST` by briefly shorting pin 8 to `GND` and then disconnecting it.
+  2. Briefly short the reset signal (pin 8, labeled `PMIC_RST_OUTn` in the manual) to `GND`, then release it.
   3. Remove the jumper between `FC_REC` and `GND`.
   4. Use a USB Type-C data cable to connect the USB Type-C port next to the Ethernet port on the carrier board to the host.
 
-Run `fastboot devices` in a terminal on the host. On Linux, prefix the command with `sudo` if you have not configured udev rules. In BootROM mode, you should see `? fastboot`.
+Run `fastboot devices` on the host and confirm that only the target board is connected. In BootROM mode you should see `? fastboot`. On Linux, configure udev rules if your account lacks USB access.
 
 ## 4. Flash the firmware and prepare the boot card
 
 ### 4.1 Flash the boot firmware to onboard SPI NOR
 
-Change to the extracted firmware directory, `bl/`. Run the following three stages in order. Before proceeding to each stage, check that `fastboot devices` detects the board. On Windows, use PowerShell. If you use `cmd.exe`, replace `sleep` with `timeout /t`.
+Change to the extracted `bl/` directory. Run one stage at a time in Bash or PowerShell. This procedure overwrites the existing SPI NOR boot firmware. Keep the board powered. After each `fastboot continue`, wait for the device to reappear and check `fastboot devices` before proceeding.
 
 ```bash
 # 1. Load the FSBL into memory to initialize DDR
 fastboot stage FSBL.bin
 fastboot continue
-sleep 5
+sleep 10
 fastboot devices
+```
 
+```bash
 # 2. Load a temporary U-Boot image to enter full fastboot mode
 fastboot stage u-boot.itb
 fastboot continue
-sleep 3
+sleep 1
 fastboot devices
+```
 
+```bash
 # 3. Flash the SPI NOR partition table and boot firmware components
 fastboot flash mtd partition_4M.json
 fastboot flash bootinfo bootinfo_spinor.bin
@@ -134,8 +152,8 @@ fastboot flash uboot u-boot.itb
 Check the following as you flash the firmware.
 
 - After stage 1, `fastboot devices` shows the board's serial number in place of `?`. After stage 2 loads `u-boot.itb`, the cooling fan normally runs at full speed.
-- The SP4 boot package uses `esos_rt24.itb` for the ESOS firmware. Earlier SP3 packages used `esos.itb`.
-- Recent Android SDK Platform-Tools releases, such as `37.x`, may print `Fetching super ... FAILED (remote: 'unrecognized command')` when `fastboot flash` checks for Android dynamic partitions. You can ignore this initial message if both `Sending` and `Writing` subsequently return `OKAY` for each command. The seven flash commands take about 30–35 seconds in total.
+- The SP4 ESOS firmware is `esos_rt24.itb`. Use all firmware components from the same release package.
+- Some Platform-Tools versions first print `Fetching super ... FAILED (remote: 'unrecognized command')`. Ignore this probe message only if `Sending` and `Writing` both return `OKAY` and the command succeeds. Stop and inspect the log if a partition write fails.
 - When all writes finish, disconnect the USB Type-C data cable from the host and turn off power to the board.
 
 ### 4.2 Write the system image to the TF card
@@ -150,7 +168,7 @@ Check the following as you flash the firmware.
 - **Linux (`dd`)**
 
   1. Run `lsblk` to identify the **whole TF card**. In this example, `/dev/sdX` represents the card and `/dev/sdX1` represents a partition. Unmount all mounted partitions on the card.
-  2. Replace `/dev/sdX` with the device path of the whole card. Double-check the path before running the commands, as `dd` overwrites the target device. Write the image and flush pending writes.
+  2. Replace `/dev/sdX` with the whole-card device path. Double-check the device name before running `dd`, which overwrites the target device.
 
      ```bash
      sudo dd if=openEuler-24.03-LTS-SP4-RVA23-OLK-generic.img of=/dev/sdX bs=4M status=progress conv=fsync
@@ -218,7 +236,7 @@ df -h / /boot
 ### 5.3 Notes for this release
 
 - **Serial console only** — By default, this image sends output only to `ttyS0`. A DisplayPort monitor remains blank. SSH starts automatically, so you can connect an Ethernet cable and log in remotely. Run `ip addr` on the serial console to find the board's IP address.
-- **Restarting the board** — In this release, `reboot` hangs at `reboot: Restarting system`. To restart the board, run `poweroff` or `sync`, wait for console output to stop, then disconnect and reconnect power.
+- **Restarting the board** — During testing, `reboot` sometimes stalled at `reboot: Restarting system`. For a manual restart while the system still responds, run `poweroff`, wait for shutdown to complete, then disconnect and reconnect power. The `sync` command flushes pending writes but does not shut down the system.
 - **Cooling fan** — The minimal device tree in this release leaves the PWM fan control node disabled. The fan normally continues to run at full speed after boot.
 
 ## 6. References

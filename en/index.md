@@ -1,4 +1,4 @@
-# Eco-System
+# Ecosystem
 
 - [Overview](root_overview.md)
 - [Ubuntu](ubuntu/index.md)

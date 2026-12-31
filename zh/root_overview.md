@@ -18,15 +18,17 @@ sidebar_position: 1
 | 修订版本 | 修订日期   | 修订说明   |
 |----------|------------|----------|
 | 001      | 2026-05-19 | 初始版本  |
-
+| 002 | 2026-12-31 | 补充 Android 入口，区分各系统的适用板型和安装方式 |
 
 ## 1. 概述
 
-该版块聚焦Ubuntu、openKylin、openEuler等主流开源系统，详细介绍从镜像获取到设备烧录的全流程操作指南，以及常见问题排查方案。旨在帮助开发者及开源爱好者快速掌握系统烧录方法，高效完成系统部署，为后续的开发、测试与运维工作奠定基础。
+本节介绍如何在 SpacemiT K3 开发板上安装 Ubuntu、openKylin 和 openEuler，以及如何为 K3 Pico-ITX 编译和烧录 Android。请先核对板型、系统版本和目标存储介质。烧录前请备份目标设备上的数据。
 
-## 2. 支持版本
-| 平台     | 开源系统        | 支持情况    |
-|----------|----------------|------------|
-| K3       | Ubuntu         | 支持        |
-| K3       | openKylin      | 支持        |
-| K3       | openEuler      | 支持        |
+## 2. 系统与开发板
+
+| 系统 | 适用板型 | 安装方式 |
+| --- | --- | --- |
+| [Ubuntu](ubuntu/1_ubuntu_flashing.md) | K3 Pico-ITX、K3 CoM260 Kit | 26.04 LTS 使用 SpacemiT 预装镜像。26.10 使用 Ubuntu 官方安装镜像。 |
+| [openKylin](openkylin/1_openkylin_flashing.md) | K3 Pico-ITX、K3 CoM260 Kit | 使用 TitanTools 或 `flashserver` 烧录 openKylin 3.0 Embedded 或 Server 镜像。 |
+| [openEuler](openeuler/1_openeuler_flashing.md) | K3 CoM260 Kit | 将 24.03 LTS SP4 引导固件写入 SPI NOR，从 TF 卡启动系统。Pico-ITX 步骤仅供参考，未经实机验证。 |
+| [Android](android/1_android_build.md) | K3 Pico-ITX | 下载或编译 RISE Android 17 镜像，使用随附脚本通过 fastboot 烧录。 |

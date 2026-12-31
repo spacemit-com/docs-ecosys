@@ -8,19 +8,20 @@ sidebar_position: 1
 | --- | --- | --- |
 | 001 | 2026-05-19 | 初始版本 |
 | 002 | 2026-12-28 | 补充 SpacemiT K3 平台 openEuler 24.03 LTS SP4 镜像获取、固件烧录、TF 卡制作、设备树配置与首次启动说明 |
+| 003 | 2026-12-31 | 明确验证板型，更新解压、固件刷写和排针接线说明 |
 
 ## 1. 概述
 
-openEuler 社区自 24.03 LTS SP3 起支持 SpacemiT K3（RISC-V RVA23），当前推荐使用面向 K3 CoM260 Kit 验证发布的 **openEuler 24.03 LTS SP4**。本文步骤基于 K3 CoM260 Kit 实机验证；K3 Pico-ITX 目前仍在社区适配中、本文未实机验证，镜像内置的 `k3_pico.dtb` 及下文对应说明仅供参考。与一体化刷机包不同，openEuler 将引导固件与系统磁盘镜像分离发布：
+本指南使用 openEuler 社区为 K3 CoM260 Kit 发布的 **openEuler 24.03 LTS SP4**（RISC-V RVA23）。操作步骤已在 K3 CoM260 Kit 上验证。镜像包含 `k3_pico.dtb`，但本文未在 K3 Pico-ITX 上验证，相关步骤仅供参考。引导固件和系统镜像需分别下载。
 
 | 文件类型 | 说明 | 文件名 | 大小 |
 | --- | --- | --- | --- |
-| 引导固件包 | 包含 FSBL、ESOS、OpenSBI、U-Boot 及 SPI NOR 分区表 | `bl-spacemit-k3-RVA23.tar.zst` | 约 1.1 MB |
-| 系统镜像 | 纯命令行无桌面版本，解压后约 4.2 GB（含 boot 与 root 分区） | `openEuler-24.03-LTS-SP4-RVA23-OLK-generic.img.zst` | 约 1.1 GB |
+| 引导固件包 | 包含 FSBL、ESOS、OpenSBI、U-Boot 及 SPI NOR 分区表 | `bl-spacemit-k3-RVA23.tar.zst` | 约 1.1 MiB |
+| 系统镜像 | 纯命令行无桌面版本，解压后约 4.2 GB（含 boot 与 root 分区） | `openEuler-24.03-LTS-SP4-RVA23-OLK-generic.img.zst` | 约 1.1 GiB |
 
 部署需分两步完成：先通过 `fastboot` 将引导固件写入板载 SPI NOR Flash，再将系统镜像写入 TF 卡并插入板载 TF 卡槽启动。
 
-> **存储介质说明**：该版本系统镜像采用 512 字节扇区布局，且内核设备树当前仅启用板载 SD/TF 卡控制器（未启用板载 4K 扇区 UFS 与 USB 根文件系统支持）。系统镜像**必须写入 TF 卡并插入板载 TF 卡槽启动**，不支持直接通过 `fastboot` 刷入板载 UFS 或经由 USB 读卡器启动。
+> **存储介质**　本文验证的 SP4 镜像采用 512 字节扇区布局，板载 UFS 使用 4 KiB 扇区。请将系统镜像写入 TF 卡，从板载 TF 卡槽启动。不要将此镜像直接写入 UFS。USB 读卡器仅用于主机写卡。
 
 ## 2. 准备工作
 
@@ -31,29 +32,40 @@ openEuler 社区自 24.03 LTS SP3 起支持 SpacemiT K3（RISC-V RVA23），当�
 - 官方发布目录：<https://dl-cdn.openeuler.openatom.cn/openEuler-24.03-LTS-SP4/embedded_img/riscv64/spacemit/com260/>
 - 国内镜像站参考（ISRC）：<https://fast-mirror.isrc.ac.cn/openeuler/openEuler-24.03-LTS-SP4/embedded_img/riscv64/spacemit/com260/>
 
-下载完成后建议核对校验值：
+下载后，请将两个文件的 SHA256 与发布目录中对应的 `.sha256sum` 文件核对。以下为本文所用版本的校验值。校验失败时请停止操作。
 
 | 文件名 | SHA256 |
 | --- | --- |
 | `bl-spacemit-k3-RVA23.tar.zst` | `dc02f1c74633801ed77da066ffbd0a425f9d488f8e70f246177541adaae08b27` |
 | `openEuler-24.03-LTS-SP4-RVA23-OLK-generic.img.zst` | `63a6e268d1525793cf881436359199a3e01eca0903ccfcd4fa5bc59f581852a7` |
 
-Linux 主机可执行校验与解压：
+请先按第 2.2 节准备工具。在 Linux 上，先计算校验值。
 
 ```bash
 sha256sum bl-spacemit-k3-RVA23.tar.zst openEuler-24.03-LTS-SP4-RVA23-OLK-generic.img.zst
+```
+
+确认校验值一致后再解压。
+
+```bash
 mkdir -p bl
 tar -xf bl-spacemit-k3-RVA23.tar.zst -C bl
 zstd -dk openEuler-24.03-LTS-SP4-RVA23-OLK-generic.img.zst
 ```
 
-Windows PowerShell 可执行校验与解压（核对校验值时忽略大小写；需提前准备 `zstd.exe`，Windows 11 自带 `tar` 已支持 `.tar.zst`，Windows 10 可先用 `zstd.exe -d` 解压为 `.tar` 再用 `tar -xf` 解包）：
+在 Windows 上，将 `zstd.exe` 放入下载目录，在该目录打开 PowerShell。先计算校验值，比较时忽略字母大小写。
 
 ```powershell
 Get-FileHash .\bl-spacemit-k3-RVA23.tar.zst -Algorithm SHA256
 Get-FileHash .\openEuler-24.03-LTS-SP4-RVA23-OLK-generic.img.zst -Algorithm SHA256
+```
+
+确认校验值一致后，用 `zstd.exe` 解压，再用 `tar.exe` 解包。
+
+```powershell
 mkdir bl -Force
-tar -xf .\bl-spacemit-k3-RVA23.tar.zst -C .\bl
+.\zstd.exe -dk .\bl-spacemit-k3-RVA23.tar.zst
+tar.exe -xf .\bl-spacemit-k3-RVA23.tar -C .\bl
 .\zstd.exe -dk .\openEuler-24.03-LTS-SP4-RVA23-OLK-generic.img.zst
 ```
 
@@ -61,7 +73,7 @@ tar -xf .\bl-spacemit-k3-RVA23.tar.zst -C .\bl
 
 ### 2.2 准备工具与硬件
 
-- **主机工具**：`fastboot`（[Android Platform-Tools](https://developer.android.google.cn/tools/releases/platform-tools)，需加入 `PATH` 或在工具目录下执行）、[zstd](https://github.com/facebook/zstd/releases) 解压工具、TF 卡写盘工具（Windows 推荐 [Rufus](https://rufus.ie/zh/)，Linux 可直接使用 `dd`）以及串口终端（Windows 如 MobaXterm，Linux/macOS 如 `tio`）。Windows 主机若尚未安装 K3 USB 烧录驱动，可先参考 [刷机工具使用手册](https://www.spacemit.com/community/document/info?lang=zh&nodepath=tools/user_guide/flasher_user_guide.md) 完成驱动配置。
+- **主机工具**：`fastboot`（[Android Platform-Tools](https://developer.android.google.cn/tools/releases/platform-tools)，请将工具目录加入 `PATH`）、[zstd](https://github.com/meta/zstd/releases) 解压工具、TF 卡写盘工具（Windows 推荐 [Rufus](https://rufus.ie/zh/)，Linux 可直接使用 `dd`）以及串口终端（Windows 如 MobaXterm，Linux/macOS 如 `tio`）。Windows 主机若尚未安装 K3 USB 烧录驱动，可先参考 [刷机工具使用手册](https://www.spacemit.com/community/document/info?lang=zh&nodepath=tools/user_guide/flasher_user_guide.md) 完成驱动配置。
 - **硬件准备**：K3 开发板及对应供电电源、支持数据传输的 USB Type-C 线缆（烧录口不向主板供电，烧录过程中需保持独立供电）、容量 ≥ 8 GB 的 TF 卡及读卡器、USB 转 TTL（3.3V）串口模块（115200 8N1）；若使用 K3 CoM260 Kit，还需准备杜邦线或跳线帽用于短接 `FC_REC` 与 `GND`。
 
 ## 3. 进入烧录模式
@@ -86,41 +98,47 @@ tar -xf .\bl-spacemit-k3-RVA23.tar.zst -C .\bl
 
 ### 3.2 K3 CoM260 Kit
 
+> 下文引脚编号以进迭时空 [K3 CoM260 用户指南](https://www.spacemit.com/community/document/info?lang=zh&nodepath=ecohardware/k3_series/k3_com260/com260_user_guide.md) 第 5.3 节的 12 针排针表为准。短接或接线前，请核对载板版本、1 脚方向及信号名。
+
 - **未上电状态**
 
-  1. 将 12-pin 调试排针上的 `FC_REC`（Pin 10）与 `GND`（Pin 9 或 Pin 11）短接。
-  2. 接入 12V/19V DC 电源上电，等待 2～3 秒。
+  1. 将 12 针调试排针上的 `FC_REC`（`FORCE_RECOVERY`，10 脚）与 `GND`（9 脚或 11 脚）短接。
+  2. 接入 12 V / 5 A 或 19 V / 2.37 A 直流电源，等待 2～3 秒。
   3. 断开 `FC_REC` 与 `GND` 的短接。
   4. 用 USB Type-C 数据线将载板网口旁的 USB Type-C 口连接至主机。
 
 - **已开机状态**
 
   1. 将 12-pin 调试排针上的 `FC_REC`（Pin 10）与 `GND` 短接并保持。
-  2. 短按一次 `SYS_RST`（将 Pin 8 与 `GND` 短接后断开）。
+  2. 将复位信号（8 脚，手册标为 `PMIC_RST_OUTn`）与 `GND` 短接后立即断开。
   3. 断开 `FC_REC` 与 `GND` 的短接。
   4. 用 USB Type-C 数据线将载板网口旁的 USB Type-C 口连接至主机。
 
-在主机终端执行 `fastboot devices` 检查连接（Linux 未配置 udev 规则时请在命令前加 `sudo`），BootROM 模式下正常会输出 `? fastboot`。
+在主机上执行 `fastboot devices`，确认只连接了目标开发板。BootROM 模式下通常显示 `? fastboot`。Linux 用户如无 USB 访问权限，请先配置 udev 规则。
 
 ## 4. 烧录固件与制作启动卡
 
 ### 4.1 刷写板载 SPI NOR 引导固件
 
-进入引导包解压目录 `bl/`，按以下三个阶段依次执行（建议每阶段确认 `fastboot devices` 识别到板卡后再继续；Windows 建议在 PowerShell 中执行，`cmd.exe` 需将 `sleep` 替换为 `timeout /t`）：
+进入解压后的 `bl/` 目录，在 Bash 或 PowerShell 中逐阶段执行以下命令。刷写会覆盖板载 SPI NOR 中原有的引导固件，期间请保持供电。每次执行 `fastboot continue` 后，等待设备重新出现，确认 `fastboot devices` 能识别目标板再进入下一阶段。
 
 ```bash
 # 1. 加载 FSBL 至内存初始化 DDR
 fastboot stage FSBL.bin
 fastboot continue
-sleep 5
+sleep 10
 fastboot devices
+```
 
+```bash
 # 2. 加载临时 U-Boot 进入完整 fastboot 模式
 fastboot stage u-boot.itb
 fastboot continue
-sleep 3
+sleep 1
 fastboot devices
+```
 
+```bash
 # 3. 写入 SPI NOR 分区表与各段引导固件
 fastboot flash mtd partition_4M.json
 fastboot flash bootinfo bootinfo_spinor.bin
@@ -134,8 +152,8 @@ fastboot flash uboot u-boot.itb
 关键说明：
 
 - 步骤 1 完成后，`fastboot devices` 会由 `?` 变为板卡实际序列号；步骤 2 加载 `u-boot.itb` 后散热风扇开始全速运转属正常现象。
-- SP4 引导包中的 ESOS 固件文件名为 `esos_rt24.itb`（不同于早期 SP3 的 `esos.itb`）。
-- 使用新版 Android Platform-Tools（如 `37.x`）执行 `fastboot flash` 时，开头可能打印 `Fetching super ... FAILED (remote: 'unrecognized command')`，属探测 Android 动态分区的默认行为，不影响刷写；只要随后 `Sending` 与 `Writing` 均返回 `OKAY` 即可（7 条命令合计约 30～35 秒）。
+- SP4 引导包中的 ESOS 固件文件名为 `esos_rt24.itb`。请使用同一发布包中的全部固件。
+- 部分 Platform-Tools 版本会先输出 `Fetching super ... FAILED (remote: 'unrecognized command')`。仅当后续 `Sending` 和 `Writing` 均返回 `OKAY` 且命令成功结束时，才可忽略此探测提示。任何分区写入失败时，请停止并检查日志。
 - 刷写全部完成后，拔掉连接主机的 USB Type-C 数据线并断开电源。
 
 ### 4.2 将系统镜像写入 TF 卡
@@ -150,7 +168,7 @@ fastboot flash uboot u-boot.itb
 - **Linux 主机（`dd`）**
 
   1. 执行 `lsblk` 确认 TF 卡整盘设备路径（以下以 `/dev/sdX` 为例，切勿填成 `/dev/sdX1`），并先卸载该卡所有已挂载分区。
-  2. 写入镜像并同步数据：
+  2. 将 `/dev/sdX` 替换为 TF 卡整盘设备路径。`dd` 会覆盖目标设备上的数据，请再次核对设备名后执行。
 
      ```bash
      sudo dd if=openEuler-24.03-LTS-SP4-RVA23-OLK-generic.img of=/dev/sdX bs=4M status=progress conv=fsync
@@ -218,7 +236,7 @@ df -h / /boot
 ### 5.3 当前版本使用说明
 
 - **无图形界面输出**：该镜像默认仅通过串口 `ttyS0` 输出，DP 显示器无画面；接入网线后可通过默认启动的 SSH 服务远程登录（可在串口执行 `ip addr` 查看板卡 IP）。
-- **软件重启限制**：当前版本在系统内执行 `reboot` 会停在 `reboot: Restarting system`，需手动断电再上电重启（断电前建议先执行 `poweroff` 或 `sync`，待系统停止输出后再断电）。
+- **重启注意事项**：测试中曾出现 `reboot` 停在 `reboot: Restarting system` 的情况。如需手动重启，建议在系统仍可操作时先执行 `poweroff`，等待关机完成，再断电并重新上电。`sync` 只能刷新待写入的数据，不能代替关机。
 - **散热风扇状态**：当前精简设备树未启用 PWM 风扇温控节点，进系统后风扇保持默认全速运转属正常现象。
 
 ## 6. 参考链接
